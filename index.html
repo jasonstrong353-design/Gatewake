@@ -40,10 +40,41 @@ nav button{flex:1;border:0;background:none;color:var(--dim);padding:15px 4px}nav
 @keyframes open{from{transform:scaleY(.05)}to{transform:none}}
 .gate{width:64px;height:92px;margin:0 auto;border-radius:50%;border:3px solid var(--glow);background:radial-gradient(#000 20%,#14306b 70%,#4fb4ff);box-shadow:0 0 26px var(--glow)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.win{position:relative;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.win::before,.win::after{content:"";position:absolute;width:42px;height:2px;background:var(--glow);box-shadow:0 0 10px var(--glow)}
+.win::before{top:0;left:14px}.win::after{bottom:0;right:14px}
+.enter>*{animation:rise .45s ease-out both}.enter>*:nth-child(2){animation-delay:.08s}.enter>*:nth-child(3){animation-delay:.16s}
+@keyframes rise{from{opacity:.2;transform:translateY(18px)}to{opacity:1;transform:none}}
+button.go{font-size:19px;box-shadow:0 0 22px #4fb4ff99;background:linear-gradient(90deg,#3a9bf0,#9be0ff,#3a9bf0);background-size:200% 100%;animation:sheen 3s linear infinite}
+@keyframes sheen{to{background-position:-200% 0}}
+button:active:not(:disabled){transform:scale(.96)}
+.art{margin:-16px -16px 0;background:#050914}
+.art svg,.art img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover}
+.art.tall svg{aspect-ratio:4/5;max-height:50vh}.art.tall{width:calc(100% + 32px)}
+.art figcaption{padding:8px 14px 0;font:700 17px var(--head);letter-spacing:.06em}
+figure{margin:0}
+.pulse{animation:pulse 3s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
+@keyframes pulse{50%{opacity:.55;transform:scale(1.05)}}
+.badge{width:76px;flex:none}
+.face{width:64px;height:64px;flex:none;border-radius:50%;object-fit:cover;border:2px solid var(--glow);box-shadow:0 0 14px var(--glow)}
+.num{font:700 15px var(--head);color:var(--gold);letter-spacing:.14em}
+.big{font:700 68px/1 var(--head);text-align:center;text-shadow:0 0 22px var(--glow);font-variant-numeric:tabular-nums}
+.check{display:flex;justify-content:space-between;opacity:.35}.check.on{opacity:1}.check.on b{color:var(--ok)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats div{border:1px solid #25406e;padding:12px;text-align:center}.stats b{display:block;font:700 34px var(--head);color:var(--glow)}
+#hold{width:150px;height:150px;border-radius:50%;margin:6px auto;touch-action:none;user-select:none;-webkit-user-select:none;font-size:20px;border:0;background:conic-gradient(var(--glow) calc(var(--p,0)*1%),#16264a 0);padding:8px;box-shadow:0 0 30px #4fb4ff66}
+#hold span{display:grid;place-items:center;height:100%;border-radius:50%;background:#07101f}
+#pop .win{clip-path:none;border-width:2px}
+#pop::before{content:"";position:absolute;width:200vmax;height:200vmax;left:calc(50% - 100vmax);top:calc(50% - 100vmax);background:repeating-conic-gradient(#4fb4ff22 0 6deg,transparent 6deg 18deg);animation:spin 30s linear infinite}
+#pop{overflow:hidden}#pop .win{z-index:1}
+@keyframes spin{to{transform:rotate(360deg)}}
+label.file{display:block;border:1px dashed var(--line);padding:12px;text-align:center;font:700 16px var(--head);cursor:pointer}
+label.file input{position:absolute;opacity:0;width:1px;height:1px}
 html{min-height:100%}body{margin:0}
 </style>
 </head>
 <body>
+<canvas id="fx" aria-hidden="true"></canvas>
 <main id="app"><div class="win"><div class="tag">[ SYSTEM ]</div><p>Loading your hunter record…</p></div></main>
 <nav id="nav" hidden></nav>
 <div id="timer" class="win" hidden></div>
@@ -135,7 +166,7 @@ function stop(){clearInterval(tick);$("timer").hidden=true}
 
 function mark(type,i){
   const q=build(type),x=q.list[i];if(q.done||x.got>=x.sets)return;
-  x.got++;const{key,...rec}=q;S.prog[key]=rec;
+  x.got++;tone([660,990],.07);buzz(40);const{key,...rec}=q;S.prog[key]=rec;
   if(q.list.every(e=>e.got>=e.sets))finish(type,key,rec);
   else if(!q.rest)timer("Rest",45);
   save();render();
@@ -151,14 +182,15 @@ function finish(type,key,rec){
   const old=iso(new Date(Date.now()-40*864e5));for(const k in S.prog)if(k.split(":")[1]<old.slice(0,k.split(":")[1].length))delete S.prog[k];
   const after=level(S.xp).l,ranked=rankOf(after)>rankOf(before);
   const got=Object.entries(up).map(([k,v])=>`${k} +${v}`).join(" · ");
+  tone(after>before?[523,659,784,1047,1319]:[523,659,784],.12);buzz([100,50,100,50,250]);
   pop(ranked?"Rank up!":after>before?"You have levelled up!":"Quest complete",
-    `${ranked?`<div class="rank">${RANKS[rankOf(after)][0]}</div>`:""}<p>+${gain} XP${after>before?` · Level ${after}`:""}</p><p class="dim">${got}</p>`);
+    `${ranked?`<div style="display:grid;justify-items:center">${badge(rankOf(after))}</div>`:""}<p>+${gain} XP${after>before?` · Level ${after}`:""}</p><p class="dim">${got}</p>`);
 }
 
 function quest(type,title,blurb){
   const q=build(type),total=q.list.reduce((a,e)=>a+e.sets,0),got=q.list.reduce((a,e)=>a+e.got,0);
-  return`<section class="win"><div class="tag">${title}</div><p class="dim">${q.done?"Cleared. The System has recorded your effort.":blurb}</p>
-  <div class="bar"><i style="width:${got/total*100}%"></i></div>
+  return`<section class="win">${banner(q.rest?"rest":type,type==="quest"?line():type==="raid"?"The guardian wakes.":"Something moves in the dark.")}<div class="tag">${title}</div><p class="dim">${q.done?"Cleared. The System has recorded your effort.":blurb}</p>
+  <div class="row"><span class="num">REWARD ${q.rest?30:type==="raid"?300:type==="dungeon"?150:80} XP</span><span class="dim">${got} / ${total} sets</span></div><div class="bar"><i style="width:${got/total*100}%"></i></div>
   ${q.list.map((e,i)=>`<div class="ex"><div class="row"><h3>${esc(e.n)}</h3><span class="dim">${e.sets>1?e.sets+" × ":""}${e.unit==="secs"?(e.amt>=120?Math.round(e.amt/60)+" min":e.amt+" sec"):e.amt+" reps"}</span></div>
   <details><summary>How to do it</summary><p class="dim">${esc(e.how)}</p></details>
   <div class="sets">${Array.from({length:e.sets},(_,s)=>`<button class="${s<e.got?"done":""}" ${s!==e.got||q.done?"disabled":""} data-a="set" data-t="${type}" data-i="${i}" aria-label="Set ${s+1}${s<e.got?" done":""}">${s<e.got?"✓":s+1}</button>`).join("")}
@@ -166,8 +198,85 @@ function quest(type,title,blurb){
 }
 const chips=(list,sel,act)=>`<div class="chips">${list.map(([v,l])=>`<button data-a="${act}" data-v="${v}" aria-pressed="${sel.includes(v)}">${l}</button>`).join("")}</div>`;
 
+const RANKC=["#9fb3c8","#4ee0a0","#4fb4ff","#b184ff","#ff6b7d","#ffd36b"];
+const TITLES=["Unawakened","Tracker","Vanguard","Warden","Sovereign","Mythic"];
+const LINES=["The weak day still counts. Show up.","One more set than yesterday's excuse.","Nobody can clear your quest for you.","Small reps open big gates.","Tired is allowed. Quitting early is optional.","Your future rank is watching.","Discipline is the strongest skill."];
+const line=()=>LINES[Math.floor(rng(today())()*LINES.length)];
+const stars=(seed,n,h,c)=>{const r=rng(seed);return Array.from({length:n},()=>`<circle cx="${(r()*400)|0}" cy="${(r()*h)|0}" r="${(r()*1.8+.4).toFixed(1)}" fill="${c}" opacity="${(r()*.8+.2).toFixed(2)}"/>`).join("")};
+// All scenes are drawn here from scratch.
+function scene(kind){
+  const tall=kind==="rift",H=tall?500:200,id="g"+kind;
+  const glow=(c,o="#050914")=>`<defs><radialGradient id="${id}"><stop offset="0" stop-color="#fff"/><stop offset=".18" stop-color="${c}"/><stop offset="1" stop-color="${o}" stop-opacity="0"/></radialGradient></defs><rect width="400" height="${H}" fill="#050914"/>`;
+  let b="";
+  if(kind==="rift")b=glow("#2f8cff")+`<ellipse class="pulse" cx="200" cy="210" rx="190" ry="250" fill="url(#${id})"/>`+stars("r",70,420,"#bfe4ff")
+    +`<path d="M200 40L232 120 214 130 262 214 228 222 250 330 200 410 158 318 176 300 134 224 168 210 142 128 188 118Z" fill="#dff4ff" opacity=".92"/><path d="M200 74L214 150 232 220 212 244 224 330 198 380 180 306 190 270 162 220 188 196 176 134Z" fill="#0a1c45"/>
+    <path d="M0 500V372L52 400 96 352 128 428 170 446 232 442 280 394 316 420 358 346 400 390V500Z" fill="#02050d"/>
+    <g fill="#010309" stroke="#6cc4ff" stroke-width="1.5"><path d="M186 374q14-12 28 0l10 52-9 3 6 55h-15l-6-42-6 42h-15l6-55-9-3Z"/><circle cx="200" cy="354" r="13"/><path d="M188 372q-38 4-70-20 22 34 64 38Z"/><path d="M236 300l5 0-8 184h-5ZM238 262l14 40-13 12-10-14Z"/></g>`;
+  if(kind==="quest")b=glow("#2f8cff")+stars("q",50,140,"#bfe4ff")+`<circle class="pulse" cx="285" cy="95" r="110" fill="url(#${id})"/><path d="M285 28l44 38v58l-44 40-44-40V66Z" fill="#07163a" stroke="#bfe9ff" stroke-width="4"/><path d="M285 52l22 22-14 20 18 18-26 32-20-34 14-14-16-20Z" fill="#7fd0ff"/><path d="M0 200V150L60 108l40 44 46-30 52 54 40-14 40 22 52-36 70 30v20Z" fill="#02050d"/>`;
+  if(kind==="rest")b=glow("#6a4fd0")+stars("m",80,150,"#e8e0ff")+`<circle cx="310" cy="56" r="34" fill="#e8e0ff"/><circle cx="296" cy="46" r="32" fill="#0b0a24"/><ellipse class="pulse" cx="140" cy="170" rx="90" ry="55" fill="#ff9d3c" opacity=".28"/><path d="M0 200V168q100-18 200-4t200-10v46Z" fill="#02050d"/><path class="pulse" d="M140 132q22 24 8 40h-18q-12-18 10-40Z" fill="#ffb347"/><path d="M118 178l46-10M118 168l46 10" stroke="#3a2418" stroke-width="6"/><circle cx="92" cy="132" r="11" fill="#02050d"/><path d="M78 176l6-34q12-6 20 4l6 18 22 10-4 6-30-8Z" fill="#02050d"/>`;
+  if(kind==="dungeon")b=glow("#17c3b2")+`<ellipse class="pulse" cx="200" cy="130" rx="150" ry="120" fill="url(#${id})"/><path d="M0 0H400V200H300L286 96 250 52 200 34 150 52 114 96 100 200H0Z" fill="#03070f"/><path d="M60 200l14-62 20 62ZM300 200l22-80 18 80ZM28 0l14 48 16-48ZM330 0l16 62 18-62Z" fill="#1b6f78"/><g class="pulse" fill="#9dfff2"><path d="M176 112l16 5-16 4ZM224 112l-16 5 16 4Z"/></g><path d="M156 200q10-66 44-68t44 68Z" fill="#02050d"/>`;
+  if(kind==="raid")b=glow("#c0283f")+`<ellipse class="pulse" cx="200" cy="110" rx="200" ry="150" fill="url(#${id})" opacity=".8"/>`+stars("b",45,200,"#ffb08a")+`<g fill="#0b0508" stroke="#ff6b4a" stroke-width="2" stroke-linejoin="round"><path d="M148 74l52-20 52 20 12 60-30 66h-68l-30-66Z"/><path d="M176 62l-4-34 28-14 28 14-4 34-24 14Z"/><path d="M146 72L82 66 46 128l18 54 36-8-6-44 24-28 34 14ZM254 72l64-6 36 62-18 54-36-8 6-44-24-28-34 14Z"/></g><path class="pulse" d="M200 100l22 30-22 38-22-38Z" fill="#ffb347"/><path d="M180 38l14 5-14 3ZM220 38l-14 5 14 3Z" fill="#ffd36b"/>`;
+  return`<svg viewBox="0 0 400 ${H}" preserveAspectRatio="xMidY${tall?"Max":"Mid"} slice" aria-hidden="true">${b}</svg>`;
+}
+const badge=i=>`<svg class="badge" viewBox="0 0 100 110" role="img" aria-label="Rank ${RANKS[i][0]}"><g fill="#07101f" stroke="${RANKC[i]}" stroke-width="4"><path d="M50 4l44 26v50L50 106 6 80V30Z"/><path d="M50 15l34 20v40L50 95 16 75V35Z" stroke-width="1.5"/></g><text x="50" y="73" text-anchor="middle" font-family="Rajdhani,sans-serif" font-weight="700" font-size="52" fill="${RANKC[i]}">${RANKS[i][0]}</text></svg>`;
+const banner=(kind,text)=>`<figure class="art">${scene(kind)}<figcaption>${text}</figcaption></figure>`;
+
+function pic(k){try{const v=localStorage.getItem("gatewake-pic-"+k);return v&&v.startsWith("data:image/")?v:""}catch(e){return""}}
+function setPic(k,file){
+  const img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{const m=k==="face"?320:900,f=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=img.width*f;c.height=img.height*f;c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    try{localStorage.setItem("gatewake-pic-"+k,c.toDataURL("image/jpeg",.82));render()}catch(e){pop("Picture not saved","<p>There isn't enough space. Try a smaller picture.</p>")}};
+  img.onerror=()=>pop("Picture not saved","<p>That file couldn't be opened. Pick a JPG or PNG.</p>");
+  img.src=url;
+}
+let quiet=false;try{quiet=localStorage.getItem("gatewake-quiet")==="1"}catch(e){}
+function tone(notes,gap=.09,type="triangle"){if(quiet)return;try{ac=ac||new AudioContext();ac.resume();notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*gap;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.28);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.3)})}catch(e){}}
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+
+let step=0,loadT=null,holdT=null;
+function wizard(){
+  const d=draft||(draft={name:S.name,focus:[...S.focus],limits:[...S.limits],days:[...S.days],fit:S.fit});
+  const next=(label="Continue",off=false)=>`<button class="go" data-a="next" ${off?"disabled":""}>${label}</button>`;
+  const prog=step>0&&step<6?`<div class="row"><button data-a="back" aria-label="Back">←</button><div class="bar" style="flex:1"><i style="width:${step*20}%"></i></div></div>`:"";
+  const box=h=>`${prog}<section class="win">${h}</section>`;
+  if(step===0)return box(`<figure class="art tall">${scene("rift")}<figcaption>A rift has opened.</figcaption></figure><div class="tag">[ SYSTEM ]</div><h1>Will you answer it?</h1><p class="dim">Train in the real world. Rank up from E to S.</p>${next("Begin awakening")}`);
+  if(step===1)return box(`<h2>What should the System call you?</h2><label for="name">Hunter name</label><input id="name" maxlength="20" value="${esc(d.name)}" placeholder="Your name">${next()}`);
+  if(step===2)return box(`<h2>Choose your focus areas</h2>${chips(AREAS.map(a=>[a,a]),d.focus,"focus")}${next()}`);
+  if(step===3)return box(`<h2>Anything to protect?</h2>${chips(Object.entries(LIMITS),d.limits,"limit")}<p class="dim">Leave empty if none. Matching moves are removed.</p>${next()}`);
+  if(step===4)return box(`<h2>Pick your training days</h2>${chips(DAYS.map((n,i)=>[i,n]),d.days,"day")}${next("Continue",!d.days.length)}`);
+  if(step===5)return box(`<h2>How many push-ups can you do now?</h2>${chips([[0,"0 to 9"],[1,"10 to 25"],[2,"26 or more"]],[d.fit],"fit")}${next("Analyse me")}`);
+  if(step===6)return box(`<div class="tag">[ SYSTEM ANALYSIS ]</div><div class="big" id="pct">0%</div><div class="bar"><i id="pctbar" style="width:0"></i></div>${["Reading your focus","Checking what to protect","Setting your schedule","Building your quests"].map(t=>`<div class="check"><span>${t}</span><b>✓</b></div>`).join("")}`);
+  if(step===7)return box(`<div class="tag">STATUS WINDOW</div><div style="display:grid;justify-items:center">${badge(rankOf(level(S.xp).l))}<h2>${esc(d.name||"Hunter")}</h2></div><div class="stats">${STATS.map(k=>`<div><b>${S.stats[k]}</b>${k}</div>`).join("")}</div><p class="dim">${d.days.length} training days a week. Every quest raises these.</p>${next()}`);
+  return box(`${banner("raid","Something stronger is waiting.")}<h1 style="text-align:center">Do you accept?</h1><button id="hold" data-a="hold2"><span>HOLD</span></button><p class="dim" style="text-align:center">Press and hold to seal the contract.</p>`);
+}
+function analyse(){
+  clearInterval(loadT);let p=0;
+  loadT=setInterval(()=>{p+=2;if(!$("pct")){clearInterval(loadT);return}$("pct").textContent=p+"%";$("pctbar").style.width=p+"%";document.querySelectorAll(".check").forEach((c,i)=>c.classList.toggle("on",p>=(i+1)*24));if(p>=100){clearInterval(loadT);step=7;tone([523,784]);render()}},55);
+}
+function awaken(){
+  const first=!S.setup;clearInterval(holdT);Object.assign(S,draft,{setup:true});for(const k in S.prog)if(!S.prog[k].done)delete S.prog[k];draft=null;tab="quest";step=0;save();render();scrollTo(0,0);
+  tone([392,523,659,784,1047]);buzz([80,60,200]);
+  pop(first?"Quest has arrived":"Contract renewed",`<p>Clear your daily quest to grow stronger, ${esc(S.name||"Hunter")}.</p>`);
+}
+function holdStart(e){
+  const h=e.target.closest&&e.target.closest("#hold");if(!h)return;let p=0;clearInterval(holdT);buzz(30);
+  holdT=setInterval(()=>{p+=3;h.style.setProperty("--p",p);if(p%15===0)tone([220+p*4],0,"sine");if(p>=100)awaken()},45);
+}
+function holdEnd(){clearInterval(holdT);const h=$("hold");h&&h.style.setProperty("--p",0)}
+addEventListener("pointerdown",holdStart);addEventListener("pointerup",holdEnd);addEventListener("pointercancel",holdEnd);
+addEventListener("contextmenu",e=>{if(e.target.closest("#hold"))e.preventDefault()});
+addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.pic;if(k&&e.target.files[0])setPic(k,e.target.files[0])});
+
+function embers(){
+  const c=$("fx"),x=c.getContext("2d");if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const size=()=>{c.width=innerWidth;c.height=innerHeight};size();addEventListener("resize",size);
+  const P=Array.from({length:38},()=>({x:Math.random(),y:Math.random(),r:Math.random()*2+.5,v:Math.random()*.0012+.0003}));
+  (function draw(){x.clearRect(0,0,c.width,c.height);x.fillStyle="#6cc4ff";for(const p of P){p.y-=p.v;if(p.y<0){p.y=1;p.x=Math.random()}x.globalAlpha=p.y*.7;x.beginPath();x.arc(p.x*c.width,p.y*c.height,p.r,0,7);x.fill()}requestAnimationFrame(draw)})();
+}
+
 function setupView(){
   const d=draft||(draft={name:S.name,focus:[...S.focus],limits:[...S.limits],days:[...S.days],fit:S.fit});
+  if(!S.setup||tab==="awaken")return wizard();
   return`<section class="win"><div class="gate"></div><div class="tag">[ SYSTEM ]</div><h2>${S.setup?"Edit your hunter record":"You have been chosen as a Hunter."}</h2>
   <label for="name">Hunter name</label><input id="name" maxlength="20" value="${esc(d.name)}" placeholder="Your name">
   <h3>Focus areas</h3>${chips(AREAS.map(a=>[a,a]),d.focus,"focus")}
@@ -179,18 +288,22 @@ function setupView(){
 }
 function render(){
   if(!booted)return;
-  $("nav").hidden=!S.setup;
-  if(!S.setup||tab==="edit"){$("app").innerHTML=setupView();if(S.setup)drawNav();return}
+  $("nav").hidden=!S.setup||tab==="awaken";
+  const view=S.setup&&tab!=="awaken"?tab:"w"+step,app=$("app");
+  if(app.dataset.view!==view){app.dataset.view=view;app.className="enter"}else app.className="";
+  if(!S.setup||tab==="edit"||tab==="awaken"){app.innerHTML=setupView();if(S.setup)drawNav();return}
   const L=level(S.xp),rank=RANKS[rankOf(L.l)][0],streak=alive()?S.streak:0;
-  const head=`<header class="win"><div class="row"><div style="min-width:0"><h1 style="overflow-wrap:anywhere">${esc(S.name||"Hunter")}</h1><p class="dim">Level ${L.l} · ${streak} day streak</p></div><div style="text-align:center"><div class="rank">${rank}</div><div class="dim">Rank</div></div></div><div class="bar"><i style="width:${L.into/L.need*100}%"></i></div><p class="dim">${L.into} / ${L.need} XP to next level</p></header>`;
+  const ri=rankOf(L.l),face=pic("face");
+  const head=`<header class="win">${pic("banner")?`<figure class="art"><img src="${pic("banner")}" alt="Your banner"><figcaption>${line()}</figcaption></figure>`:""}<div class="row">${face?`<img class="face" src="${face}" alt="Your portrait">`:""}<div style="min-width:0;flex:1"><div class="num">${TITLES[ri].toUpperCase()}</div><h1 style="overflow-wrap:anywhere">${esc(S.name||"Hunter")}</h1><p class="dim">Level ${L.l} · 🔥 ${streak} day streak</p></div>${badge(ri)}</div><div class="bar"><i style="width:${L.into/L.need*100}%"></i></div><p class="dim">${L.into} / ${L.need} XP to next level</p></header>`;
   let body="";
   if(tab==="quest"){const rest=build("quest").rest;body=quest("quest",rest?"RECOVERY QUEST":"DAILY QUEST",rest?"Rest day. Recover so you can grow.":"Tap a set number when you finish it. Warm up first, and stop if something hurts.")}
   if(tab==="gates"){
     const n=S.log.filter(x=>x.d.startsWith(monthKey())&&x.t==="quest"&&!x.rest).length;
     body=quest("dungeon","WEEKLY DUNGEON","A harder session. One clear per week, worth 150 XP.")+
-    (n>=8||S.prog["raid:"+monthKey()]?quest("raid","BOSS RAID","The Gate is open. One clear per month, worth 300 XP."):`<section class="win"><div class="tag">BOSS RAID</div><div class="gate" style="filter:grayscale(1)"></div><p>The Gate is sealed.</p><div class="bar"><i style="width:${n/8*100}%"></i></div><p class="dim">${n} of 8 daily quests cleared this month.</p></section>`)}
+    (n>=8||S.prog["raid:"+monthKey()]?quest("raid","BOSS RAID","The Gate is open. One clear per month, worth 300 XP."):`<section class="win"><div class="tag">BOSS RAID</div><figure class="art" style="filter:grayscale(1) brightness(.6);margin:0">${scene("raid")}</figure><p>The Gate is sealed.</p><div class="bar"><i style="width:${n/8*100}%"></i></div><p class="dim">${n} of 8 daily quests cleared this month.</p></section>`)}
   if(tab==="status")body=`<section class="win"><div class="tag">STATUS WINDOW</div>${STATS.map(k=>`<div><div class="row"><h3>${k}</h3><h3>${S.stats[k]}</h3></div><div class="bar"><i style="width:${Math.min(100,S.stats[k]/3)}%"></i></div></div>`).join("")}<p class="dim">Ranks: E at level 1, D at 5, C at 10, B at 18, A at 28, S at 40.</p></section>
-    <section class="win"><div class="tag">QUEST LOG</div>${S.log.length?S.log.slice(0,14).map(x=>`<div class="row"><span>${x.t==="raid"?"Boss Raid":x.t==="dungeon"?"Dungeon":x.rest?"Recovery":"Daily Quest"}</span><span class="dim">${x.d} · +${x.xp} XP</span></div>`).join(""):`<p class="dim">Nothing yet. Clear your first quest.</p>`}</section><button data-a="edit">Edit hunter record</button>`;
+    <section class="win"><div class="tag">QUEST LOG</div>${S.log.length?S.log.slice(0,14).map(x=>`<div class="row"><span>${x.t==="raid"?"Boss Raid":x.t==="dungeon"?"Dungeon":x.rest?"Recovery":"Daily Quest"}</span><span class="dim">${x.d} · +${x.xp} XP</span></div>`).join(""):`<p class="dim">Nothing yet. Clear your first quest.</p>`}</section><section class="win"><div class="tag">YOUR PICTURES</div><p class="dim">Pick pictures from your phone. They stay on this device.</p>${[["face","Hunter portrait"],["banner","Home banner"]].map(([k,l])=>`<label class="file">${pic(k)?"Change":"Add"} ${l.toLowerCase()}<input type="file" accept="image/*" data-pic="${k}"></label>${pic(k)?`<button data-a="unpic" data-v="${k}">Remove ${l.toLowerCase()}</button>`:""}`).join("")}</section>
+    <button data-a="sound">Sound: ${quiet?"off":"on"}</button><button data-a="replay">Replay the awakening</button><button data-a="edit">Edit hunter record</button>`;
   $("app").innerHTML=head+body;drawNav();
 }
 function drawNav(){$("nav").innerHTML=[["quest","Quest"],["gates","Gates"],["status","Status"]].map(([v,l])=>`<button data-a="tab" data-v="${v}" ${tab===v?'aria-current="page"':""}>${l}</button>`).join("")}
@@ -203,18 +316,25 @@ addEventListener("click",e=>{
   if(a==="stop"){stop();return}
   if(a==="set"){mark(t,i);return}
   if(a==="hold"){const x=build(t).list[i];timer(x.n,x.amt,()=>mark(t,i));return}
-  if(a==="tab"){tab=v;draft=null;sure=false;scrollTo(0,0)}
+  if(a==="next"){step++;tone([740],0);render();scrollTo(0,0);if(step===6)analyse();return}
+  if(a==="back"){step--;render();return}
+  if(a==="hold2"){if(!e.detail)awaken();return}
+  if(a==="replay"){tab="awaken";step=0;draft=null;scrollTo(0,0)}
+  if(a==="sound"){quiet=!quiet;try{localStorage.setItem("gatewake-quiet",quiet?"1":"0")}catch(err){}}
+  if(a==="unpic"){try{localStorage.removeItem("gatewake-pic-"+v)}catch(err){}}
+  if(a==="tab"){clearInterval(loadT);step=0;tab=v;draft=null;sure=false;scrollTo(0,0)}
   if(a==="edit"){tab="edit";draft=null;scrollTo(0,0)}
   if(a==="focus")flip(draft.focus,v);
   if(a==="limit")flip(draft.limits,v);
   if(a==="day")flip(draft.days,+v);
   if(a==="fit")draft.fit=+v;
   if(a==="begin"){const first=!S.setup;Object.assign(S,draft,{setup:true});for(const k in S.prog)if(!S.prog[k].done)delete S.prog[k];draft=null;tab="quest";stop();save();scrollTo(0,0);if(first)pop("Quest has arrived",`<p>Clear your daily quest to grow stronger, ${esc(S.name||"Hunter")}.</p>`)}
-  if(a==="reset"){if(!sure)sure=true;else{S=blank(S.epoch+1);sure=false;draft=null;tab="quest";save()}}
+  if(a==="reset"){if(!sure)sure=true;else{S=blank(S.epoch+1);step=0;sure=false;draft=null;tab="quest";save()}}
   render();
 });
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&tab!=="edit"&&S.setup)render()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&tab!=="edit"&&tab!=="awaken"&&S.setup)render()});
 
+embers();
 const cached=local();
 if(cached){S=cached;booted=true;render()}
 const boot=()=>{if(!booted){booted=true;render()}};

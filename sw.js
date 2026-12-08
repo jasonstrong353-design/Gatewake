@@ -1,6 +1,6 @@
 // Saves the app on the device so it opens without internet.
 // Online, it fetches the newest files first, so your edits show up.
-const CACHE = "gatewake-v1";
+const CACHE = "gatewake-v2";
 const FILES = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
