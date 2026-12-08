@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050914">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Gatewake</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one phone column of glowing system windows, tabs at the bottom. Single dark look. */
+:root{color-scheme:dark;--bg:#050914;--panel:#0b1428;--line:#2c6fd6;--glow:#4fb4ff;--text:#e6f1ff;--dim:#8ba3c7;--gold:#ffd36b;--ok:#4ee0a0;--bad:#ff6b7d;--head:Rajdhani,system-ui,sans-serif;--body:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{background:radial-gradient(120% 60% at 50% 0,#10244a 0,var(--bg) 70%) fixed,var(--bg);color:var(--text);font:15px/1.5 var(--body);min-height:100%}
+main{max-width:460px;margin:0 auto;padding-block:16px 190px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+h1,h2,h3{font-family:var(--head);margin:0;letter-spacing:.04em;text-wrap:balance}
+h1{font-size:30px}h2{font-size:21px}h3{font-size:18px}
+p{margin:0}.dim{color:var(--dim);font-size:13px}
+.win{background:linear-gradient(#0d1a34,var(--panel));border:1px solid var(--line);box-shadow:0 0 18px #2c6fd650,inset 0 0 24px #2c6fd622;padding:16px;display:grid;gap:10px;min-width:0}
+.tag{font:700 13px var(--head);letter-spacing:.18em;color:var(--glow);text-align:center;border-bottom:1px solid #2c6fd677;padding-bottom:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.bar{height:8px;background:#16264a;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--line),var(--glow));box-shadow:0 0 8px var(--glow);transition:width .4s}
+button{font:700 16px var(--head);letter-spacing:.06em;color:var(--text);background:#12254a;border:1px solid var(--line);padding:11px 14px;cursor:pointer}
+button.go{background:var(--glow);border-color:var(--glow);color:#04101f;width:100%}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+input{width:100%;background:#07101f;border:1px solid var(--line);color:var(--text);padding:11px;font:16px var(--body)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{font-size:15px;padding:8px 12px;border-color:#25406e}
+.chips button[aria-pressed=true]{background:#1b4a86;border-color:var(--glow);box-shadow:0 0 10px #4fb4ff66}
+.rank{font:700 52px/1 var(--head);color:var(--gold);text-shadow:0 0 18px #ffd36b88}
+.ex{border-top:1px solid #1d355f;padding-top:12px;display:grid;gap:8px}
+.sets{display:flex;flex-wrap:wrap;gap:8px}.sets button{min-width:48px}.sets button.done{background:var(--ok);border-color:var(--ok);color:#03140c}
+summary{cursor:pointer;color:var(--glow);font-size:13px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#060c1c;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1;border:0;background:none;color:var(--dim);padding:15px 4px}nav button[aria-current=page]{color:var(--glow);text-shadow:0 0 10px var(--glow)}
+#timer{position:fixed;left:12px;right:12px;bottom:calc(66px + env(safe-area-inset-bottom,0px));max-width:436px;margin:auto;z-index:6}
+#pop{position:fixed;inset:0;background:#02050de0;display:grid;place-items:center;padding:24px;z-index:20}
+#pop .win{width:100%;max-width:380px;text-align:center;animation:open .3s ease-out}
+@keyframes open{from{transform:scaleY(.05)}to{transform:none}}
+.gate{width:64px;height:92px;margin:0 auto;border-radius:50%;border:3px solid var(--glow);background:radial-gradient(#000 20%,#14306b 70%,#4fb4ff);box-shadow:0 0 26px var(--glow)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+html{min-height:100%}body{margin:0}
+</style>
+</head>
+<body>
+<main id="app"><div class="win"><div class="tag">[ SYSTEM ]</div><p>Loading your hunter record…</p></div></main>
+<nav id="nav" hidden></nav>
+<div id="timer" class="win" hidden></div>
+<div id="pop" hidden></div>
+<script>
+const AREAS=["Chest","Back","Arms","Shoulders","Abs","Legs","Glutes"];
+const LIMITS={knee:"Knee",hip:"Hip joints",back:"Back or hernia",arm:"Arms and shoulders",jump:"Can't do jumps"};
+const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const STATS=["Strength","Vitality","Agility","Recovery"];
+// name, area, stat, amount, unit, limits that rule it out, how to
+const EX=[
+["Wall push-ups","Chest","Strength",12,"reps","arm","Hands on a wall at shoulder height. Bend your elbows until your chest is close, then push away."],
+["Push-ups","Chest","Strength",10,"reps","arm back","Body in one straight line. Lower your chest, then press up. Drop to your knees if needed."],
+["Wide push-ups","Chest","Strength",8,"reps","arm back","Hands wider than your shoulders. Lower slowly and press up."],
+["Superman holds","Back","Strength",20,"secs","back","Lie face down. Lift arms, chest and legs slightly and hold."],
+["Prone Y raises","Back","Strength",10,"reps","back arm","Lie face down. Raise straight arms in a Y shape, squeeze, lower."],
+["Reverse snow angels","Back","Strength",10,"reps","back arm","Lie face down, arms just off the floor. Sweep them from hips to overhead and back."],
+["Standing wall angels","Back","Recovery",10,"reps","arm","Back against a wall. Slide your arms up and down slowly."],
+["Chair dips","Arms","Strength",8,"reps","arm","Use a sturdy chair against a wall. Hands on the edge, bend elbows, press up."],
+["Close-grip push-ups","Arms","Strength",7,"reps","arm back","Hands under your chest, elbows close to your sides. Knees down is fine."],
+["Arm circles","Shoulders","Agility",30,"secs","arm","Arms straight out. Small circles, half the time each direction."],
+["Pike push-ups","Shoulders","Strength",6,"reps","arm back","Hips high in an upside-down V. Lower your head toward the floor and press."],
+["Shoulder taps","Shoulders","Vitality",16,"reps","arm back","In a push-up position, tap each shoulder in turn. Keep hips still."],
+["Dead bugs","Abs","Vitality",12,"reps","","On your back, extend the opposite arm and leg while your lower back stays down."],
+["Forearm plank","Abs","Vitality",25,"secs","back arm","Elbows under shoulders, body straight. Breathe."],
+["Crunches","Abs","Strength",15,"reps","back","Knees bent. Lift your shoulders off the floor without pulling your neck."],
+["Leg raises","Abs","Strength",10,"reps","back hip","On your back, raise straight legs and lower them slowly."],
+["Squats","Legs","Strength",15,"reps","knee","Feet shoulder width. Sit back and down, then stand."],
+["Reverse lunges","Legs","Agility",12,"reps","knee hip","Step back and lower both knees. Alternate sides."],
+["Calf raises","Legs","Agility",20,"reps","","Rise onto your toes, pause, lower slowly. Hold a wall for balance."],
+["Wall sit","Legs","Vitality",25,"secs","knee","Back on a wall, slide down as far as is comfortable and hold."],
+["Glute bridges","Glutes","Strength",15,"reps","","On your back, knees bent. Push hips up and squeeze."],
+["Donkey kicks","Glutes","Strength",14,"reps","knee","On hands and knees, kick one bent leg up. Split reps between sides."],
+["Side leg raises","Glutes","Agility",14,"reps","hip","Lie on your side and lift the top leg. Split reps between sides."],
+["Jumping jacks","Cardio","Agility",30,"secs","jump knee hip","Jump feet out as your arms go up, then back in."],
+["High knees","Cardio","Agility",30,"secs","jump knee hip","Run on the spot, lifting knees to hip height."],
+["Brisk march","Cardio","Vitality",60,"secs","","March on the spot with big arm swings."],
+["Shadow boxing","Cardio","Agility",40,"secs","arm","Light feet, quick straight punches."]];
+const REST=[["Easy walk","Recovery",600,"secs","Walk at a relaxed pace."],["Deep breathing","Recovery",60,"secs","In for 4 counts, out for 6."],["Gentle full-body stretch","Recovery",180,"secs","Stretch whatever feels tight. No bouncing, no pain."]];
+const RANKS=[["E",1],["D",5],["C",10],["B",18],["A",28],["S",40]];
+
+const blank=(epoch=0)=>({epoch,createdAt:Date.now(),updatedAt:0,setup:false,name:"",focus:[],limits:[],days:[1,3,5],fit:0,xp:0,stats:{Strength:10,Vitality:10,Agility:10,Recovery:10},streak:0,last:"",prog:{},log:[]});
+let S=blank(),tab="quest",draft=null,sure=false,ref=null,writing=false,again=false,booted=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today=()=>iso(new Date());
+const weekKey=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return iso(d)};
+const monthKey=()=>today().slice(0,7);
+
+function level(xp){let l=1,need=100;while(xp>=need){xp-=need;l++;need=100+(l-1)*30}return{l,into:xp,need}}
+const rankOf=l=>RANKS.filter(r=>l>=r[1]).length-1;
+
+function rng(str){let h=2166136261;for(const c of str)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+function build(type){
+  const key=type+":"+(type==="dungeon"?weekKey():type==="raid"?monthKey():today());
+  if(S.prog[key])return{key,...S.prog[key]};
+  const training=S.days.includes(new Date().getDay());
+  if(type==="quest"&&!training)return{key,rest:true,done:false,list:REST.map(r=>({n:r[0],stat:r[1],amt:r[2],unit:r[3],how:r[4],sets:1,got:0}))};
+  const r=rng(key),mix=a=>a.map(x=>[r(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+  const ok=EX.filter(e=>!e[5].split(" ").some(f=>S.limits.includes(f)));
+  const pref=mix(ok.filter(e=>S.focus.includes(e[1]))),other=mix(ok.filter(e=>!S.focus.includes(e[1])&&e[1]!=="Cardio")),cardio=mix(ok.filter(e=>e[1]==="Cardio"));
+  const count=type==="raid"?7:type==="dungeon"?6:4;
+  const picks=[...pref,...other].slice(0,count).concat(cardio.slice(0,1));
+  const scale=[.7,1,1.3][S.fit]*(1+rankOf(level(S.xp).l)*.1)*(type==="raid"?1.2:1);
+  const sets=type==="quest"?(S.fit?3:2):type==="dungeon"?3:4;
+  return{key,done:false,list:picks.map(e=>({n:e[0],stat:e[2],amt:Math.round(e[3]*scale),unit:e[4],how:e[6],sets,got:0}))};
+}
+// Streak breaks only when a chosen training day is skipped.
+function alive(){if(!S.last)return false;const d=new Date(S.last+"T12:00");for(let i=0;i<60;i++){d.setDate(d.getDate()+1);if(iso(d)>=today())return true;if(S.days.includes(d.getDay()))return false}return false}
+
+function local(){try{return JSON.parse(localStorage.getItem("gatewake"))}catch(e){return null}}
+function save(){S.updatedAt=Date.now();try{localStorage.setItem("gatewake",JSON.stringify(S))}catch(e){}push()}
+async function push(){if(!ref)return;if(writing){again=true;return}writing=true;try{await ref.set(JSON.parse(JSON.stringify(S)))}catch(e){}writing=false;if(again){again=false;push()}}
+function newer(a,b){if(a.epoch!==b.epoch)return a.epoch>b.epoch;if(a.setup!==b.setup)return a.setup;if(a.createdAt!==b.createdAt)return a.createdAt<b.createdAt;return a.updatedAt>b.updatedAt}
+
+function pop(title,html){$("pop").innerHTML=`<div class="win" role="dialog" aria-modal="true"><div class="tag">[ SYSTEM ]</div><h2>${title}</h2>${html}<button class="go" data-a="close">Confirm</button></div>`;$("pop").hidden=false}
+
+let tick=null,ac=null;
+function beep(){try{navigator.vibrate&&navigator.vibrate(200);const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(ac.currentTime+.3)}catch(e){}}
+function timer(label,secs,then){
+  try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+  clearInterval(tick);let end=Date.now()+secs*1000;const t=$("timer");t.hidden=false;
+  t.innerHTML=`<div class="row"><div><div class="dim">${esc(label)}</div><h1 id="left"></h1></div><button data-a="stop">${then?"Cancel":"Skip rest"}</button></div>`;
+  const run=()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));$("left").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");if(!s){stop();beep();then&&then()}};
+  run();tick=setInterval(run,250);
+}
+function stop(){clearInterval(tick);$("timer").hidden=true}
+
+function mark(type,i){
+  const q=build(type),x=q.list[i];if(q.done||x.got>=x.sets)return;
+  x.got++;const{key,...rec}=q;S.prog[key]=rec;
+  if(q.list.every(e=>e.got>=e.sets))finish(type,key,rec);
+  else if(!q.rest)timer("Rest",45);
+  save();render();
+}
+function finish(type,key,rec){
+  rec.done=true;stop();
+  const before=level(S.xp).l,gain=rec.rest?30:type==="raid"?300:type==="dungeon"?150:80;
+  if(type==="quest"){const keep=alive();if(!rec.rest){S.streak=keep?S.streak+1:1;S.last=today()}}
+  S.xp+=gain;
+  const up={};rec.list.forEach(e=>up[e.stat]=(up[e.stat]||0)+(type==="quest"?1:2));
+  for(const k in up)S.stats[k]+=up[k];
+  S.log.unshift({d:today(),t:type,rest:!!rec.rest,xp:gain});S.log=S.log.slice(0,90);
+  const old=iso(new Date(Date.now()-40*864e5));for(const k in S.prog)if(k.split(":")[1]<old.slice(0,k.split(":")[1].length))delete S.prog[k];
+  const after=level(S.xp).l,ranked=rankOf(after)>rankOf(before);
+  const got=Object.entries(up).map(([k,v])=>`${k} +${v}`).join(" · ");
+  pop(ranked?"Rank up!":after>before?"You have levelled up!":"Quest complete",
+    `${ranked?`<div class="rank">${RANKS[rankOf(after)][0]}</div>`:""}<p>+${gain} XP${after>before?` · Level ${after}`:""}</p><p class="dim">${got}</p>`);
+}
+
+function quest(type,title,blurb){
+  const q=build(type),total=q.list.reduce((a,e)=>a+e.sets,0),got=q.list.reduce((a,e)=>a+e.got,0);
+  return`<section class="win"><div class="tag">${title}</div><p class="dim">${q.done?"Cleared. The System has recorded your effort.":blurb}</p>
+  <div class="bar"><i style="width:${got/total*100}%"></i></div>
+  ${q.list.map((e,i)=>`<div class="ex"><div class="row"><h3>${esc(e.n)}</h3><span class="dim">${e.sets>1?e.sets+" × ":""}${e.unit==="secs"?(e.amt>=120?Math.round(e.amt/60)+" min":e.amt+" sec"):e.amt+" reps"}</span></div>
+  <details><summary>How to do it</summary><p class="dim">${esc(e.how)}</p></details>
+  <div class="sets">${Array.from({length:e.sets},(_,s)=>`<button class="${s<e.got?"done":""}" ${s!==e.got||q.done?"disabled":""} data-a="set" data-t="${type}" data-i="${i}" aria-label="Set ${s+1}${s<e.got?" done":""}">${s<e.got?"✓":s+1}</button>`).join("")}
+  ${e.unit==="secs"&&e.got<e.sets?`<button data-a="hold" data-t="${type}" data-i="${i}">Start timer</button>`:""}</div></div>`).join("")}</section>`;
+}
+const chips=(list,sel,act)=>`<div class="chips">${list.map(([v,l])=>`<button data-a="${act}" data-v="${v}" aria-pressed="${sel.includes(v)}">${l}</button>`).join("")}</div>`;
+
+function setupView(){
+  const d=draft||(draft={name:S.name,focus:[...S.focus],limits:[...S.limits],days:[...S.days],fit:S.fit});
+  return`<section class="win"><div class="gate"></div><div class="tag">[ SYSTEM ]</div><h2>${S.setup?"Edit your hunter record":"You have been chosen as a Hunter."}</h2>
+  <label for="name">Hunter name</label><input id="name" maxlength="20" value="${esc(d.name)}" placeholder="Your name">
+  <h3>Focus areas</h3>${chips(AREAS.map(a=>[a,a]),d.focus,"focus")}
+  <h3>Anything to protect?</h3>${chips(Object.entries(LIMITS),d.limits,"limit")}<p class="dim">Leave empty if none. Matching moves are removed.</p>
+  <h3>Training days</h3>${chips(DAYS.map((n,i)=>[i,n]),d.days,"day")}
+  <h3>Push-ups you can do now</h3>${chips([[0,"0 to 9"],[1,"10 to 25"],[2,"26 or more"]],[d.fit],"fit")}
+  <button class="go" data-a="begin" ${d.days.length?"":"disabled"}>${S.setup?"Save changes":"Accept"}</button>
+  ${S.setup?`<button data-a="reset">${sure?"Tap again to erase all progress":"Start over"}</button>`:""}</section>`;
+}
+function render(){
+  if(!booted)return;
+  $("nav").hidden=!S.setup;
+  if(!S.setup||tab==="edit"){$("app").innerHTML=setupView();if(S.setup)drawNav();return}
+  const L=level(S.xp),rank=RANKS[rankOf(L.l)][0],streak=alive()?S.streak:0;
+  const head=`<header class="win"><div class="row"><div style="min-width:0"><h1 style="overflow-wrap:anywhere">${esc(S.name||"Hunter")}</h1><p class="dim">Level ${L.l} · ${streak} day streak</p></div><div style="text-align:center"><div class="rank">${rank}</div><div class="dim">Rank</div></div></div><div class="bar"><i style="width:${L.into/L.need*100}%"></i></div><p class="dim">${L.into} / ${L.need} XP to next level</p></header>`;
+  let body="";
+  if(tab==="quest"){const rest=build("quest").rest;body=quest("quest",rest?"RECOVERY QUEST":"DAILY QUEST",rest?"Rest day. Recover so you can grow.":"Tap a set number when you finish it. Warm up first, and stop if something hurts.")}
+  if(tab==="gates"){
+    const n=S.log.filter(x=>x.d.startsWith(monthKey())&&x.t==="quest"&&!x.rest).length;
+    body=quest("dungeon","WEEKLY DUNGEON","A harder session. One clear per week, worth 150 XP.")+
+    (n>=8||S.prog["raid:"+monthKey()]?quest("raid","BOSS RAID","The Gate is open. One clear per month, worth 300 XP."):`<section class="win"><div class="tag">BOSS RAID</div><div class="gate" style="filter:grayscale(1)"></div><p>The Gate is sealed.</p><div class="bar"><i style="width:${n/8*100}%"></i></div><p class="dim">${n} of 8 daily quests cleared this month.</p></section>`)}
+  if(tab==="status")body=`<section class="win"><div class="tag">STATUS WINDOW</div>${STATS.map(k=>`<div><div class="row"><h3>${k}</h3><h3>${S.stats[k]}</h3></div><div class="bar"><i style="width:${Math.min(100,S.stats[k]/3)}%"></i></div></div>`).join("")}<p class="dim">Ranks: E at level 1, D at 5, C at 10, B at 18, A at 28, S at 40.</p></section>
+    <section class="win"><div class="tag">QUEST LOG</div>${S.log.length?S.log.slice(0,14).map(x=>`<div class="row"><span>${x.t==="raid"?"Boss Raid":x.t==="dungeon"?"Dungeon":x.rest?"Recovery":"Daily Quest"}</span><span class="dim">${x.d} · +${x.xp} XP</span></div>`).join(""):`<p class="dim">Nothing yet. Clear your first quest.</p>`}</section><button data-a="edit">Edit hunter record</button>`;
+  $("app").innerHTML=head+body;drawNav();
+}
+function drawNav(){$("nav").innerHTML=[["quest","Quest"],["gates","Gates"],["status","Status"]].map(([v,l])=>`<button data-a="tab" data-v="${v}" ${tab===v?'aria-current="page"':""}>${l}</button>`).join("")}
+
+addEventListener("input",e=>{if(e.target.id==="name"&&draft)draft.name=e.target.value});
+addEventListener("click",e=>{
+  const b=e.target.closest("button[data-a]");if(!b)return;
+  const{a,v,t}=b.dataset,i=+b.dataset.i,flip=(arr,x)=>arr.includes(x)?arr.splice(arr.indexOf(x),1):arr.push(x);
+  if(a==="close"){$("pop").hidden=true;return}
+  if(a==="stop"){stop();return}
+  if(a==="set"){mark(t,i);return}
+  if(a==="hold"){const x=build(t).list[i];timer(x.n,x.amt,()=>mark(t,i));return}
+  if(a==="tab"){tab=v;draft=null;sure=false;scrollTo(0,0)}
+  if(a==="edit"){tab="edit";draft=null;scrollTo(0,0)}
+  if(a==="focus")flip(draft.focus,v);
+  if(a==="limit")flip(draft.limits,v);
+  if(a==="day")flip(draft.days,+v);
+  if(a==="fit")draft.fit=+v;
+  if(a==="begin"){const first=!S.setup;Object.assign(S,draft,{setup:true});for(const k in S.prog)if(!S.prog[k].done)delete S.prog[k];draft=null;tab="quest";stop();save();scrollTo(0,0);if(first)pop("Quest has arrived",`<p>Clear your daily quest to grow stronger, ${esc(S.name||"Hunter")}.</p>`)}
+  if(a==="reset"){if(!sure)sure=true;else{S=blank(S.epoch+1);sure=false;draft=null;tab="quest";save()}}
+  render();
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&tab!=="edit"&&S.setup)render()});
+
+const cached=local();
+if(cached){S=cached;booted=true;render()}
+const boot=()=>{if(!booted){booted=true;render()}};
+setTimeout(boot,6000);
+(async()=>{
+  try{
+    const db=window.claude&&await claude.use("db"),user=db&&await claude.use("user"),id=user&&await user.id();
+    if(!id){boot();return}
+    const doc=db.doc("data/users/"+id+"/state"),snap=await doc.get();
+    ref=doc;
+    if(snap.exists){const remote=JSON.parse(JSON.stringify(snap.data()));if(newer(remote,S)){S={...blank(),...remote};draft=null;booted=true;render()}else if(newer(S,remote))push()}
+    else if(S.updatedAt)push();
+  }catch(e){}
+  boot();
+})();
+</script>
+<script>
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+</script>
+</body>
+</html>
